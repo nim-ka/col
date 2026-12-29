@@ -4,6 +4,58 @@ const col = require("./collision.js")
 const Controller = require("./controller.js")
 
 class Mario {
+	static MARIO_NORMAL_CAP                = 0x00000001
+	static MARIO_VANISH_CAP                = 0x00000002
+	static MARIO_METAL_CAP                 = 0x00000004
+	static MARIO_WING_CAP                  = 0x00000008
+	static MARIO_CAP_ON_HEAD               = 0x00000010
+	static MARIO_CAP_IN_HAND               = 0x00000020
+	static MARIO_METAL_SHOCK               = 0x00000040
+	static MARIO_TELEPORTING               = 0x00000080
+	static MARIO_UNKNOWN_08                = 0x00000100
+	static MARIO_UNKNOWN_13                = 0x00002000
+	static MARIO_ACTION_SOUND_PLAYED       = 0x00010000
+	static MARIO_MARIO_SOUND_PLAYED        = 0x00020000
+	static MARIO_UNKNOWN_18                = 0x00040000
+	static MARIO_PUNCHING                  = 0x00100000
+	static MARIO_KICKING                   = 0x00200000
+	static MARIO_TRIPPING                  = 0x00400000
+	static MARIO_UNKNOWN_25                = 0x02000000
+	static MARIO_UNKNOWN_30                = 0x40000000
+	static MARIO_UNKNOWN_31                = 0x80000000
+
+	static ACT_GROUP_MASK                 = 0x000001C0
+	static ACT_GROUP_STATIONARY           = 0 << 6
+	static ACT_GROUP_MOVING               = 1 << 6
+	static ACT_GROUP_AIRBORNE             = 2 << 6
+	static ACT_GROUP_SUBMERGED            = 3 << 6
+	static ACT_GROUP_CUTSCENE             = 4 << 6
+	static ACT_GROUP_AUTOMATIC            = 5 << 6
+	static ACT_GROUP_OBJECT               = 6 << 6
+
+	static ACT_FLAG_STATIONARY                  = /* 0x00000200 */ (1 <<  9)
+	static ACT_FLAG_MOVING                      = /* 0x00000400 */ (1 << 10)
+	static ACT_FLAG_AIR                         = /* 0x00000800 */ (1 << 11)
+	static ACT_FLAG_INTANGIBLE                  = /* 0x00001000 */ (1 << 12)
+	static ACT_FLAG_SWIMMING                    = /* 0x00002000 */ (1 << 13)
+	static ACT_FLAG_METAL_WATER                 = /* 0x00004000 */ (1 << 14)
+	static ACT_FLAG_SHORT_HITBOX                = /* 0x00008000 */ (1 << 15)
+	static ACT_FLAG_RIDING_SHELL                = /* 0x00010000 */ (1 << 16)
+	static ACT_FLAG_INVULNERABLE                = /* 0x00020000 */ (1 << 17)
+	static ACT_FLAG_BUTT_OR_STOMACH_SLIDE       = /* 0x00040000 */ (1 << 18)
+	static ACT_FLAG_DIVING                      = /* 0x00080000 */ (1 << 19)
+	static ACT_FLAG_ON_POLE                     = /* 0x00100000 */ (1 << 20)
+	static ACT_FLAG_HANGING                     = /* 0x00200000 */ (1 << 21)
+	static ACT_FLAG_IDLE                        = /* 0x00400000 */ (1 << 22)
+	static ACT_FLAG_ATTACKING                   = /* 0x00800000 */ (1 << 23)
+	static ACT_FLAG_ALLOW_VERTICAL_WIND_ACTION  = /* 0x01000000 */ (1 << 24)
+	static ACT_FLAG_CONTROL_JUMP_HEIGHT         = /* 0x02000000 */ (1 << 25)
+	static ACT_FLAG_ALLOW_FIRST_PERSON          = /* 0x04000000 */ (1 << 26)
+	static ACT_FLAG_PAUSE_EXIT                  = /* 0x08000000 */ (1 << 27)
+	static ACT_FLAG_SWIMMING_OR_FLYING          = /* 0x10000000 */ (1 << 28)
+	static ACT_FLAG_WATER_OR_TEXT               = /* 0x20000000 */ (1 << 29)
+	static ACT_FLAG_THROWING                    = /* 0x80000000 */ (1 << 31)
+
 	static ACT_UNINITIALIZED              = 0x00000000 // (0x000)
 
 	// group 0x000: stationary actions
@@ -275,6 +327,16 @@ class Mario {
 	static GROUND_STEP_HIT_WALL_STOP_QSTEPS     = 2
 	static GROUND_STEP_HIT_WALL_CONTINUE_QSTEPS = 3
 
+	static AIR_STEP_CHECK_LEDGE_GRAB            = 0x00000001
+	static AIR_STEP_CHECK_HANG                  = 0x00000002
+
+	static AIR_STEP_NONE                        = 0
+	static AIR_STEP_LANDED                      = 1
+	static AIR_STEP_HIT_WALL                    = 2
+	static AIR_STEP_GRABBED_LEDGE               = 3
+	static AIR_STEP_GRABBED_CEILING             = 4
+	static AIR_STEP_HIT_LAVA_WALL               = 6
+
 	unk00 = 0
 	input = 0
 	flags = 0
@@ -339,7 +401,7 @@ class Mario {
 	cameraYaw = 0
 	forcedIntendedYaw = 0
 	queuedCUp = false
-	slideTerrain = true
+	slideTerrain = false
 
 	constructor(controller) {
 		this.controller = controller
@@ -511,6 +573,35 @@ class Mario {
 		return this.floor.normal.y <= normY
 	}
 
+	floor_is_steep() {
+		let normY
+		let result = false
+
+		if (!this.facing_downhill(false)) {
+			switch (this.get_floor_class()) {
+				case Surface.SURFACE_VERY_SLIPPERY:
+					normY = 0.9659258
+					break
+
+				case Surface.SURFACE_SLIPPERY:
+					normY = 0.9396926
+					break
+
+				default:
+					normY = 0.8660254
+					break
+
+				case Surface.SURFACE_NOT_SLIPPERY:
+					normY = 0.8660254
+					break
+			}
+
+			result = this.floor.normal.y <= normY
+		}
+
+		return result
+	}
+
 	get_floor_class() {
 		let floorClass
 
@@ -570,6 +661,10 @@ class Mario {
 		this.vel[2] = this.slideVelZ
 	}
 
+	set_y_vel_based_on_fspeed(initialVelY, multiplier) {
+		this.vel[1] = initialVelY + this.forwardVel * multiplier
+	}
+
 	bonk_reflection(negateSpeed) {
 		if (this.wall) {
 			let wallAngle = s16(atan2s(this.wall.normal.z, this.wall.normal.x))
@@ -582,6 +677,109 @@ class Mario {
 		} else {
 			this.faceAngle[1] += 0x8000
 		}
+	}
+
+	apply_gravity() {
+		if (this.action == Mario.ACT_TWIRLING && this.vel[1] < 0) {
+			this.apply_twirl_gravity()
+		} else if (this.action == Mario.ACT_SHOT_FROM_CANNON) {
+			this.vel[1] -= 1
+
+			if (this.vel[1] < -75) {
+				this.vel[1] = -75
+			}
+		} else if (
+			this.action == Mario.ACT_LONG_JUMP ||
+			this.action == Mario.ACT_SLIDE_KICK ||
+			this.action == Mario.ACT_BBH_ENTER_SPIN) {
+			this.vel[1] -= 2
+
+			if (this.vel[1] < -75) {
+				this.vel[1] = -75
+			}
+		} else if (this.action == Mario.ACT_LAVA_BOOST || this.action == Mario.ACT_FALL_AFTER_STAR_GRAB) {
+			this.vel[1] -= 3.2
+
+			if (this.vel[1] < -65) {
+				this.vel[1] = -65
+			}
+		} else if (this.action == Mario.ACT_GETTING_BLOWN) {
+			this.vel[1] -= this.unkC4
+
+			if (this.vel[1] < -75) {
+				this.vel[1] = -75
+			}
+		} else if (this.should_strengthen_gravity_for_jump_ascent()) {
+			this.vel[1] /= 4
+		} else if (this.action & Mario.ACT_FLAG_METAL_WATER) {
+			this.vel[1] -= 1.6
+
+			if (this.vel[1] < -16) {
+				this.vel[1] = -16
+			}
+		} else {
+			this.vel[1] -= 4
+
+			if (this.vel[1] < -75) {
+				this.vel[1] = -75
+			}
+		}
+	}
+
+	should_strengthen_gravity_for_jump_ascent() {
+		if (!(this.flags & Mario.MARIO_UNKNOWN_08)) {
+			return false
+		}
+
+		if (this.action & (Mario.ACT_FLAG_INTANGIBLE | Mario.ACT_FLAG_INVULNERABLE)) {
+			return false
+		}
+
+		if (!(this.input & Mario.INPUT_A_DOWN) && this.vel[1] > 20) {
+			return (this.action & Mario.ACT_FLAG_CONTROL_JUMP_HEIGHT) != 0
+		}
+
+		return false
+	}
+
+	check_ledge_grab(wall, intendedPos, nextPos) {
+		if (this.vel[1] > 0) {
+			return false
+		}
+
+		let displacementX = nextPos[0] - intendedPos[0]
+		let displacementZ = nextPos[2] - intendedPos[2]
+
+		if (displacementX * this.vel[0] + displacementZ * this.vel[2] > 0) {
+			return false
+		}
+
+		let ledgePos = new Float32Array(3)
+		ledgePos[0] = nextPos[0] - wall.normal.x * 60
+		ledgePos[2] = nextPos[2] - wall.normal.z * 60
+
+		let res = col.find_floor(ledgePos[0], nextPos[1] + 160, ledgePos[2])
+		ledgePos[1] = res.height
+
+		if (ledgePos[1] - nextPos[1] <= 100) {
+			return false
+		}
+
+		this.pos[0] = ledgePos[0]
+		this.pos[1] = ledgePos[1]
+		this.pos[2] = ledgePos[2]
+		this.floor = res.floor
+		this.floorHeight = ledgePos[1]
+
+		this.floorAngle = s16(atan2s(res.floor.normal.z, res.floor.normal.x))
+
+		this.faceAngle[0] = 0
+		this.faceAngle[1] = atan2s(wall.normal.z, wall.normal.x) + 0x8000
+		return true
+	}
+
+	static getActionName(action) {
+		return Object.getOwnPropertyNames(Mario).find((e) => Mario[e] == action)
 	}
 }
 

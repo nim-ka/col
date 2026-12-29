@@ -334,16 +334,17 @@ class Surface {
 		let nx = (y2 - y1) * (z3 - z2) - (z2 - z1) * (y3 - y2)
 		let ny = (z2 - z1) * (x3 - x2) - (x2 - x1) * (z3 - z2)
 		let nz = (x2 - x1) * (y3 - y2) - (y2 - y1) * (x3 - x2)
-		let mag = sqrtf(nx * nx + ny * ny + nz * nz)
+		let mag = sqrtf(f32(nx * nx) + f32(ny * ny) + f32(nz * nz))
 
 		if (mag < 0.0001) {
 			return null
 		}
 
-		mag = 1 / mag
-		nx *= mag
-		ny *= mag
-		nz *= mag
+		mag = f32(1 / mag)
+
+		nx = f32(nx * mag)
+		ny = f32(ny * mag)
+		nz = f32(nz * mag)
 
 		let oo = -(nx * x1 + ny * y1 + nz * z1)
 

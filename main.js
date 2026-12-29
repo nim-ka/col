@@ -10,163 +10,197 @@
 /* const */ Mario = require("./mario.js")
 /* const */ action = require("./action.js")
 
-/* const */ Surface = require("./surface.js").Surface
+/* const */ surf = require("./surface.js")
 /* const */ step = require("./step.js")
 
-processCol(fs.readFileSync("./pss/areas/1/collision.inc.c", "utf8")).flat().forEach((surf) => col.add(surf, false))
+processCol(fs.readFileSync("./bob/areas/1/collision.inc.c", "utf8")).flat().forEach((surf) => col.add(surf, false))
 
 /* const */ controller = new Controller()
 /* const */ mario = new Mario(controller)
 
-controller.reset()
-controller.setStick(127, 0)
-controller.setButtons(Controller.U_CBUTTONS)
+class Coin {
+	pos = new Float32Array(3)
+
+	constructor() {
+		this.reset()
+	}
+
+	reset() {
+		this.pos[0] = -6000
+		this.pos[1] = 768
+		this.pos[2] = 1800
+	}
+
+	tick(mario) {
+		let deltaX = math.f32(this.pos[0] - mario.pos[0])
+		let deltaZ = math.f32(this.pos[2] - mario.pos[2])
+		let squaredDist = math.f32(deltaX * deltaX + deltaZ * deltaZ)
+
+		if (squaredDist < 90112) {
+			let mult = math.f32(squaredDist / 6400)
+
+			this.pos[0] += deltaX / mult
+			this.pos[2] += deltaZ / mult
+
+			let res = col.find_wall_collision(this.pos[0], this.pos[1], this.pos[2], 0, 50)
+
+			this.pos[0] = res.x
+			this.pos[1] = res.y
+			this.pos[2] = res.z
+		}
+	}
+}
+
+/* const */ coin = new Coin()
+
+/* let */ debug = process.argv[2] == "debug"
+
+print = function(mario) {
+	if (!debug) {
+		return
+	}
+
+	console.log(
+		Mario.getActionName(mario.action),
+		mario.pos[0],
+		mario.pos[1],
+		mario.pos[2],
+		mario.forwardVel,
+		mario.faceAngle[1])
+}
+
+dist = function(mario) {
+	return (mario.pos[0] - -6000) ** 2 + (mario.pos[2] - 3000) ** 2
+}
 
 /* let */ framesExecuted = 0
 
 frame = function() {
 	let res = action.execute_mario_action(mario)
-
+	coin.tick(mario)
 	framesExecuted++
-
 	return res
 }
 
-test = function(x, angle, spd, criterion = (m) => m.pos[1] > -4200, dbg = false) {
-        let y = -4587
-        let z = 4250
+maxang = function(a, b) {
+	return math.s16(a - b) > 0 ? a : b
+}
+
+/* const */ inputs = [
+	[ 0, (m, y) => y ],
+	[ Controller.A_BUTTON, (m) => m.faceAngle[1] ],
+	[ Controller.A_BUTTON, (m) => m.faceAngle[1] ],
+	[ Controller.A_BUTTON, (m) => m.faceAngle[1] ],
+	[ Controller.A_BUTTON, (m) => m.faceAngle[1] ],
+	[ Controller.A_BUTTON, (m) => m.faceAngle[1] ],
+	[ Controller.A_BUTTON, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ Controller.B_BUTTON, (m) => m.faceAngle[1] ],
+	[ Controller.A_BUTTON, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m) => m.faceAngle[1] ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m, _, y) => maxang(m.faceAngle[1] - 8192, y) ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+	[ 0, (m) => m.faceAngle[1] - 8192 ],
+]
+
+test = function(yaw1, yaw2) {
+	const s1 = yaw1
+	const s2 = yaw2
+
+	const coin2X = -6480
+	const coin2Z = 2200
+	let gotCoin2 = false
+
+	yaw1 = math.s16(yaw1)
+	yaw2 = math.s16(yaw2)
+
+	framesExecuted = 0
+
+	coin = new Coin()
 
 	mario = new Mario(controller)
+	mario.action = Mario.ACT_IDLE
+	mario.pos[0] = -6000
+	mario.pos[1] = 768
+	mario.pos[2] = 1400
+	mario.forwardVel = 0
+	mario.vel[1] = 0
+	mario.faceAngle[1] = 32768
 
-	mario.action = Mario.ACT_WALKING
-	mario.pos[0] = x
-	mario.pos[1] = y
-	mario.pos[2] = z
-	mario.forwardVel = spd
-	mario.faceAngle[1] = angle
-	mario.queuedCUp = true
+	print(mario)
 
-        let start = [x, y, z, angle, spd]
+	for (let input of inputs) {
+		controller.reset()
+		controller.setStick(127, 0)
+		controller.setButtons(input[0])
+		mario.set_int_yaw(input[1](mario, yaw1, yaw2))
+		frame()
+		print(mario)
 
-	while (Math.abs(mario.forwardVel) > 250) {
-		let res = frame()
-
-		if (res == 1) {
-			return false
-		}
-
-		let pos = [...mario.pos]
-		let state = { res, start, end: [...pos, mario.faceAngle[1], mario.forwardVel] }
-
-		if (dbg) {
-			console.log(state)
-		}
-
-/*
-		if (res == 2 || res == 3) {
-			if (criterion(mario, res)) {
-				return state
-			} else {
-				return false
-			}
-		}
-*/
-
-		if (res == 2) {
-			return false
-		}
-
-		if (res != 3) {
-			continue
-		}
-
-		let dist = Math.hypot(pos[0] - -5315, pos[2] - -3500)
-
-		if (dist < 100) {
-			if (criterion(mario)) {
-				state.dist = dist
-				return state
-			} else {
-				return false
-			}
-		} else {
-			return false
+		if ((mario.pos[0] - coin2X) * (mario.pos[0] - coin2X) + (mario.pos[2] - coin2Z) * (mario.pos[2] - coin2Z) < 137 * 137) {
+			gotCoin2 = true
 		}
 	}
 
-	return false
-}
-
-testx = function(x, criterion = () => true, dbg) {
-	let p = []
-
-	for (let angle = 8192; angle >= -8192; angle -= 16) {
-		for (let spd = -340; spd > -380; spd--) {
-			let res = test(x, angle, spd, (m, r) => m.pos[1] > -4500 && criterion(m, r))
-
-                        if (res) {
-				p.push(res)
-			}
-		}
-
-                if (dbg) {
-                        console.log(angle, p.length)
-                }
+	if (!gotCoin2) {
+		return false
 	}
 
-	return p
-}
-
-const center = math.s16(-1233)
-const range = math.s16(1233)
-
-goodyaw = function(m) {
-	let yaw = m.faceAngle[1]
-	let ryaw = math.s16(yaw + 32768)
-
-	return m.forwardVel >= 0 && Math.abs(math.s16(yaw - center)) < range ||
-		m.forwardVel <= 0 && Math.abs(math.s16(ryaw - center)) < range
-}
-
-let start = +process.argv[2]
-let end = +process.argv[3]
-let dbg = process.argv[4] == "true"
-
-if (!start || !end) {
-	mario.action = Mario.ACT_DECELERATING
-	mario.queuedCUp = true
-	mario.pos = new Float32Array([-77.8649291992188,-2619.91333007813,-5776.58349609375])
-	mario.forwardVel = -484
-	mario.faceAngle[1] = 32752
-	repl.start("> ")
-} else {
-	console.log(start, end, dbg)
-
-	let l = 0
-	let p = new Map()
-
-	for (let x = start; x > end; x--) {
-		framesExecuted = 0
-
-		let startTime = performance.now()
-		let reses = testx(x, (m, r) => goodyaw(m), dbg)
-		let endTime = performance.now()
-
-		for (let res of reses) {
-			let hash = res.start[2] + ";" + res.end.join(",")
-			let newRes = { r: res.res, s: [res.start[0], res.start[3], res.start[4]], e: res.end.map(e => Math.round(e * 1000) / 1000) }
-
-			if (res.dist) {
-				newRes.d = Math.round(res.dist * 1000) / 1000
-			}
-
-			p.set(hash, newRes)
-		}
-
-		let timeElapsed = (endTime - startTime) / 1000
-		let fps = framesExecuted / timeElapsed
-		console.log(`x = ${x};\t${timeElapsed.toFixed(2)} sec;\t${fps.toFixed(0)} fps;\t${p.size} total pts`)
+	return {
+		s1, s2,
+		yaw: mario.faceAngle[1],
+		dist: Math.hypot(mario.pos[0] - -5548, mario.pos[2] - 1889.5)
 	}
-
-        fs.writeFileSync(`tests/out${start}${end}-${(Math.random() * 100000).toFixed(0).padStart(5, "0")}.json`, JSON.stringify([...p.values()]))
 }
+
+repl.start("> ")
